@@ -99,7 +99,7 @@ body.menu #hud{opacity:0}body.menu #hud *{pointer-events:none!important}
 @media(max-width:700px){#task{left:16px;top:70px;max-width:92vw}#task b{font-size:22px}#task span{font-size:16px}.touch .dial{top:128px}.touch #speedo{left:16px}#tools{left:16px;right:16px}#tools button{flex:1;padding:0 6px;font-size:16px}#mini{left:auto;right:16px;bottom:130px;width:110px;height:110px}#note{font-size:25px;top:30%}.touch #mini{left:auto;right:16px;bottom:178px;transform:none}}
 @media(max-width:700px){#big{max-height:calc(100dvh - 270px)}#spots button{padding:0 10px}#segAlt{width:100%}#pickGo{width:100%}#mapHint{font-size:15px}}
 /* Політ із телефоном горизонтально: великі пальці на краях, прилади вгорі */
-@media(max-height:480px) and (orientation:landscape){#task{left:max(16px,env(safe-area-inset-left));top:10px;max-width:30vw}#task b{font-size:20px}#task span{font-size:15px}#note{top:27%;font-size:24px}
+@media(max-height:480px) and (orientation:landscape){#task{left:max(16px,env(safe-area-inset-left));top:10px;max-width:46vw}#task b{font-size:20px}#task span{font-size:15px}#note{top:27%;font-size:24px}
 #tools{top:8px;left:auto;right:max(12px,env(safe-area-inset-right));gap:5px}#tools button{padding:0 11px;font-size:15px;flex:none}
 .touch .dial{top:56px;bottom:auto}.touch .dial b{font-size:34px}.touch .dial span,.touch .dial small{font-size:13px;margin-top:1px}.touch #speedo{left:max(16px,env(safe-area-inset-left));width:104px}.touch #speedo .bar{margin-top:4px}.touch #alti{right:max(16px,env(safe-area-inset-right))}
 .touch #stick{left:max(20px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));width:138px;height:138px}
@@ -112,3 +112,5 @@ body.menu #hud{opacity:0}body.menu #hud *{pointer-events:none!important}
 
 #craft .usd{grid-row:auto;margin-left:10px;font-weight:600;white-space:nowrap}
 #prices{margin-top:14px}#prices table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.25}#prices td{padding:7px 10px 7px 0;border-top:1px solid #1b201433;vertical-align:top}#prices td:nth-child(2){font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}#prices a{color:var(--rust)}
+#levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:18px}#levels button{background:var(--ink);color:var(--cream);text-align:left;padding:12px 14px 14px;border-radius:6px;display:grid;align-content:start;gap:4px;font:400 16px/1.2 inherit;font-family:inherit}#levels b{font:800 28px/1 var(--big)}#levels em{font:700 18px/1 var(--big);color:var(--yel)}#levels button:hover{background:var(--rust)}#levels button[aria-pressed=true]{box-shadow:0 0 0 3px var(--yel)}#dLevel form button{background:none;box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
+@media(max-width:520px){#levels{grid-template-columns:1fr}}

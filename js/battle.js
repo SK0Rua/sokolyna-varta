@@ -38,11 +38,11 @@ function build(kind) {
 
 export class Battle {
   constructor(puffs) {
-    this.puffs = puffs; this.foes = []; this.shots = []; this.on = false;
+    this.puffs = puffs; this.foes = []; this.shots = []; this.on = false; this.rad = 1.7;
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 7).translate(0, 0, 3.5), new THREE.MeshBasicMaterial({ fog: false }), 220); this.mesh.frustumCulled = false; this.mesh.count = 0; this.mesh.renderOrder = 6; scene.add(this.mesh);
     this.cols = [new THREE.Color('#ffe08a'), new THREE.Color('#ff5a3a')]; for (let i = 0; i < 220; i++) this.mesh.setColorAt(i, this.cols[0]);
   }
-  start() { this.stop(); this.on = true; this.wave = -1; this.gap = 2.2; this.drones = DRONES; this.sunk = 0; this.arm(); }
+  start() { this.stop(); this.on = true; this.rad = 1.7; this.wave = -1; this.gap = 2.2; this.drones = DRONES; this.sunk = 0; this.arm(); }
   arm() { this.hull = 100; this.belt = BELT; this.load = 0; this.cool = 0; }
   stop() { this.on = false; for (const s of this.foes) { scene.remove(s.group); const i = ships.indexOf(s); if (i >= 0) ships.splice(i, 1); } this.foes = []; this.shots = []; this.mesh.count = 0; }
   left() { return this.foes.filter((s) => s.state === 'ok').length; }
@@ -102,18 +102,19 @@ export class Battle {
     const p = s.o.clone().addScaledVector(s.axis, s.len * 0.24).setY(s.top * 0.38), f = d / 250, q = pl.pos.clone().addScaledVector(pl.vel, f * 0.94), e = 2.2 + d * 0.016; q.y = 0.7; q.x += rnd(e); q.z += rnd(e); q.y += rnd(0.7); this.shot(p, q.sub(p).normalize(), 250, true, S.hurt); on.shoot(false, d);
   }
   fly(dt, pl, alive, on) {
-    const M = this.mesh, m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = V(1, 1, 1);
+    const was = (this.was ??= pl.pos.clone()), at = V(); if (was.distanceTo(pl.pos) > 60) was.copy(pl.pos);
+    const M = this.mesh, m = new THREE.Matrix4(), q = new THREE.Quaternion(), one = V(0.6, 0.6, 1);
     this.shots = this.shots.filter((b) => {
       const n = Math.max(1, Math.ceil(b.v * dt / 3)); b.t += dt; if (b.t > 2.6) return false;
       for (let i = 0; i < n; i++) {
         b.p.addScaledVector(b.d, b.v * dt / n);
-        if (b.foe) { if (alive && t1.subVectors(b.p, pl.pos).setY((b.p.y - pl.pos.y - 0.6) * 1.2).lengthSq() < 2.9) { this.spark(b.p); on.hurt(b.hurt, b.p, false); return false; } }
+        if (b.foe) { at.lerpVectors(was, pl.pos, (i + 1) / n); if (alive && t1.subVectors(b.p, at).setY((b.p.y - at.y - (pl.spec.boat ? 0.6 : 0)) * 1.2).lengthSq() < this.rad * this.rad) { this.spark(b.p); on.hurt(b.hurt, b.p, false); return false; } }
         else { const s = this.inside(b.p, 0.3); if (s) { this.spark(b.p); s.dmg += s.S.gun; s.wantR = 0.1 * s.dmg / s.hp; if (s.dmg >= s.hp) this.sink(s, b.p.clone(), on); return false; } }
         if (b.p.y < 0) { b.p.y = 0.2; for (let k = 0; k < 2; k++) this.puffs.add(b.p.clone(), V(rnd(1), 3 + Math.random() * 3, rnd(1)), 0.7, 0.7, '#e9f3f5', { g: 9, grow: 1.6, a: 0.6 }); return false; }
       }
       return true;
     });
-    this.shots.forEach((b, i) => { M.setMatrixAt(i, m.compose(b.p, q.setFromUnitVectors(Z, b.d), one)); M.setColorAt(i, this.cols[b.foe ? 1 : 0]); }); M.count = this.shots.length; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true;
+    this.shots.forEach((b, i) => { M.setMatrixAt(i, m.compose(b.p, q.setFromUnitVectors(Z, b.d), one)); M.setColorAt(i, this.cols[b.foe ? 1 : 0]); }); M.count = this.shots.length; M.instanceMatrix.needsUpdate = true; if (M.instanceColor) M.instanceColor.needsUpdate = true; was.copy(pl.pos);
   }
   spark(p) { for (let i = 0; i < 4; i++) this.puffs.add(p.clone(), V(rnd(6), 2 + Math.random() * 5, rnd(6)), 0.35, 0.5, '#ffc45a', { g: 9, grow: 0.3, a: 1, fade: '#ff6a1c' }); }
 }
