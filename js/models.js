@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 const YEL = '#ffc928', BLU = '#1c5fb0', WHT = '#f3f1ea', INK = '#1a2226';
-const mat = (c, o = {}) => new THREE.MeshPhongMaterial({ color: c, shininess: 70, specular: '#555', side: THREE.DoubleSide, ...o });
+export const mat = (c, o = {}) => new THREE.MeshPhongMaterial({ color: c, shininess: 70, specular: '#555', side: THREE.DoubleSide, ...o });
 
 // Ліврея рахується у шейдері, тому межі фарби завжди чіткі
 function paint(code) {
@@ -155,7 +155,7 @@ function buildJet() {
 
 // ---------- Спільне для ракет ----------
 const hex = (c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(4)},${k.g.toFixed(4)},${k.b.toFixed(4)})`; };
-function kit() {
+export function kit() {
   const g = new THREE.Group(), add = (geo, m, x = 0, y = 0, z = 0, part = 'body') => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.userData.part = part; g.add(o); return o; };
   const tube = (a, b, r, m, part, r2 = r, n = 14) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), o = add(new THREE.CylinderGeometry(r2, r, p.distanceTo(q), n), m, 0, 0, 0, part); o.position.copy(p).add(q).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), q.sub(p).normalize()); return o; };
   const box = (w, h, d, m, x, y, z, part) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, part);
@@ -262,7 +262,7 @@ function buildDeep() {                // дві балки, хвіст пере�
 }
 
 // ---------- Морські дрони: гранований корпус, [z, кіль, вилиця(ш, в), борт(ш, в), палуба(ш, в)] ----------
-function hull(st, mBottom, mSide, mDeck, k) {
+export function hull(st, mBottom, mSide, mDeck, k) {
   const strip = (i, j, m) => { const p = []; for (let n = 0; n < st.length - 1; n++) for (const s of [-1, 1]) { const P = (a, q) => { const [z, ky, cw, cy, bw, by, dw, dy] = st[a], v = [[0, ky], [cw, cy], [bw, by], [dw, dy], [0, dy + 0.02]][q]; return [s * v[0], v[1], z]; }; const a = P(n, i), b = P(n, j), c = P(n + 1, i), d = P(n + 1, j); s > 0 ? p.push(...a, ...b, ...c, ...b, ...d, ...c) : p.push(...a, ...c, ...b, ...b, ...c, ...d); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); k.add(g, m); };
   strip(0, 1, mBottom); strip(1, 2, mSide); strip(2, 3, mDeck); strip(3, 4, mDeck); const [z, ky, cw, cy, bw, by, dw, dy] = st[st.length - 1], h = new THREE.Shape(); h.moveTo(0, ky); for (const [x, y] of [[cw, cy], [bw, by], [dw, dy], [-dw, dy], [-bw, by], [-cw, cy]]) h.lineTo(x, y); k.add(new THREE.ShapeGeometry(h), mSide, 0, 0, z);
 }

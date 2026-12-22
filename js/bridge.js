@@ -124,7 +124,7 @@ function drop(from) {                 // що втратило зв'язок з 
 export function breakLight(p) { for (const e of beams) if (e.state === 'ok' && e.kind !== 'rib' && segDist(p, p, e.a, e.b) < 1.4) release(e, 0, p, 3); settle(p); }
 // Ігровий рівень сили: від кількох погнутих балок до падіння всієї арки
 function smash(p, arch, power) {
-  const n = hits[arch] = (hits[arch] || 0) + power, R = [0, 1.6, 5, 6.5, 8][power], Q = [0, 6, 13.6, 16, 19][power];
+  const n = hits[arch] = (hits[arch] || 0) + (power > 1 ? power : 0), R = [0, 0, 5, 6.5, 8][power], Q = [0, 6, 13.6, 16, 19][power];
   for (const e of beams) { if (e.state !== 'ok') continue; const d = segDist(p, p, e.a, e.b); if (d < (e.kind === 'rib' ? R : Q)) release(e, d * 0.02, p, 7); }
   if (n >= 4) for (const e of beams) if (e.arch === arch) release(e, 0.5 + e.p.distanceTo(p) / 26 + Math.random() * 0.35, p, 0.6);
   if (n >= 4) { const s = spans[arch]; if (s) { sag(s, p, 0, s.n - 1, 0.9); } }
@@ -239,11 +239,21 @@ function shed(s, i, side) {
 }
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
+// Велика опора, на якій стоїть кінець арки: удар по ній знизу передається арці. Так арку можуть дістати й морські дрони
+function footing(p) {
+  let best = null, bd = 30;                // обидві арки стоять на спільній опорі: удар дістається тій, що ще тримається
+  for (const e of beams) if (e.base && e.kind === 'rib' && hits[e.arch] < 4) { const at = e.a.y < e.b.y ? e.a : e.b, d = Math.hypot(at.x - p.x, at.z - p.z); if (d < bd) { bd = d; best = { at, arch: e.arch }; } }
+  return best;
+}
+// Стан арок для завдання: частка руйнування 0…1, вид полотна і центр
+export const archState = () => spans.map((s, a) => { if (!s) return null; let n = 0, k = 0; for (const e of beams) if (e.arch === a) { n++; if (e.state !== 'ok') k++; } return { kind: s.kind, at: V(s.c.x, 62, s.c.z), done: Math.min(1, Math.max(hits[a] / 4, k / n / 0.6)) }; }).filter(Boolean);
+
 // Наслідки вибуху біля мосту. power 1–4. Повертає 'arch' | 'full' | 'deck' | 'pier' | 'col' | null (лише вибоїна)
 export function impact(hit, power = 2) {
   const p = hit.point; let res = null;
   if (hit.beam) { res = smash(p, hit.beam.arch, power) ? 'full' : 'arch'; onSound(res); return res; }
   if (!/^(bridge|piers|rails)/.test(hit.name)) return null;
+  const foot = power > 1 && p.y < 34 && footing(p); if (foot) { res = smash(foot.at, foot.arch, power) ? 'full' : 'arch'; onSound(res); return res; }
   const k = deckAt(p.x, p.z, 6); if (!k) return null;
   if (hit.name.startsWith('piers')) {
     const near = piers.map((q) => [Math.hypot(q.x - p.x, q.z - p.z), q]).filter((q) => q[0] < 95).sort((a, b) => a[0] - b[0]); if (!near.length || near[0][0] > 13) return null;
@@ -257,7 +267,9 @@ export function impact(hit, power = 2) {
         const m = deckAt((pr.x + q.x) / 2, (pr.z + q.z) / 2, 4); if (m?.kind === e.kind && !inCut(V(m.c.x, m.y - 0.5, m.c.z))) collapse(m.kind, m.c, m.d, m.y, d / 2 - 11.4, null, 0, true);
       }
     } else { pr.pts -= 2; column(pr, left[0][1], e.d, e.y, p.y); res = 'col'; }
-  } else { if (power < 2) return null; collapse(k.kind, k.c, k.d, k.y, [0, 0, 11.5, 16, 22][power]); res = 'deck'; }
+  } else { if (power < 2) return null; collapse(k.kind, k.c, k.d, k.y, [0, 0, 11.5, 16, 22][power]); res = 'deck';
+    const sp = spans.find((q) => { if (!q || q.kind !== k.kind) return false; const u = (p.x - q.c.x) * q.d.x + (p.z - q.c.z) * q.d.z - q.z0, v = (p.x - q.c.x) * q.d.z - (p.z - q.c.z) * q.d.x; return u > 0 && u < q.n * q.step && Math.abs(v) < 14; });
+    if (sp && hits[sp.i] < 4 && smash(p, sp.i, power)) res = 'full'; }   // удар у підвішений прогін дістається й арці
   settle(p); onSound(res); return res;
 }
 

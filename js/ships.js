@@ -40,24 +40,24 @@ export function buildShips(p) {
   for (const [s, p] of wakes) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); s.wake = new THREE.Mesh(g, foam.mat.clone()); s.wake.renderOrder = 2; s.wake.position.y = 0.25; scene.add(s.wake); }
   return ships.length;
 }
-function clean(s) { s.dmg = 0; s.state = 'ok'; s.t = 0; s.roll = s.pitch = s.wantR = s.wantP = 0; s.down = 0; s.holes = []; s.fires = []; }
-export function resetShips() { for (const s of ships) { clean(s); s.group.visible = true; s.mesh.userData.off = false; s.group.position.copy(s.o); s.group.quaternion.identity(); s.group.updateMatrixWorld(true); if (s.wake) { s.wake.visible = true; s.wake.material.opacity = 0.75; } } }
+export function clean(s) { s.dmg = 0; s.state = 'ok'; s.t = 0; s.roll = s.pitch = s.wantR = s.wantP = 0; s.down = 0; s.holes = []; s.fires = []; }
+export function resetShips() { for (const s of ships) { if (s.foe) continue; clean(s); s.group.visible = true; s.mesh.userData.off = false; s.group.position.copy(s.o); s.group.quaternion.identity(); s.group.updateMatrixWorld(true); if (s.wake) { s.wake.visible = true; s.wake.material.opacity = 0.75; } } }
 
 // Влучання: пробоїна, пожежа, крен у бік удару. Повертає 'sink' | 'ship'
 export function strike(s, p, power, hole) {
-  const l = s.group.worldToLocal(p.clone()), u = l.dot(s.axis) / (s.len / 2), v = Math.sign(l.dot(s.side)) || 1;
+  const l = s.group.worldToLocal(p.clone()), q = s.foe ? p.clone().sub(s.o) : l, u = q.dot(s.axis) / (s.len / 2), v = Math.sign(q.dot(s.side)) || 1;
   if (hole) s.holes.push([hole, l.clone()]); if (s.fires.length < 3) s.fires.push({ l: l.clone(), e: 0, k: 0.6 + power * 0.25 });
   if (s.state !== 'ok') return 'ship';
   s.dmg += power; const k = Math.min(1, s.dmg / s.hp); s.wantR = v * 0.16 * k; s.wantP = u * 0.03 * k; s.down = -0.12 * k * Math.min(8, s.top);
   if (s.dmg < s.hp) return 'ship';
   s.state = 'sink'; s.t = 0; s.v = v; s.u = Math.abs(u) > 0.25 ? Math.sign(u) : (Math.random() < 0.5 ? -1 : 1); s.dur = 9 + Math.min(9, s.len * 0.07); s.depth = Math.max(6, -heightAt(s.o.x, s.o.z)); return 'sink';
 }
-export const shipsInfo = () => ({ n: ships.length, sunk: ships.filter((s) => s.state === 'sunk').length, sinking: ships.filter((s) => s.state === 'sink').length });
+export const shipsInfo = () => ({ n: ships.filter((s) => !s.foe).length, sunk: ships.filter((s) => s.state === 'sunk').length, sinking: ships.filter((s) => s.state === 'sink').length });
 
 export function updateShips(dt) {
   if (dt <= 0) return;
   for (const s of ships) {
-    if (s.state === 'sunk' || (s.state === 'ok' && !s.dmg)) continue; let y = s.down;
+    if (s.state === 'sunk' || (s.state === 'ok' && !s.dmg && !s.foe)) continue; let y = s.down;
     if (s.state === 'sink') {              // спершу крен і осідання, потім занурення одним кінцем
       s.t += dt; const k = Math.min(1, s.t / s.dur), late = Math.max(0, (k - 0.16) / 0.84), far = Math.min(s.depth + 4, s.top + 6 + s.len * 0.2);
       s.wantR = s.v * (0.16 + 0.5 * Math.min(1, k * 1.6)); s.wantP = s.u * (0.03 + Math.min(0.5, 26 / s.len + 0.06) * late); y = s.down - s.top * 0.3 * k - far * late * late * 1.15;
@@ -67,7 +67,7 @@ export function updateShips(dt) {
     }
     const f = 1 - Math.exp(-dt * 0.9); s.roll += (s.wantR - s.roll) * f; s.pitch += (s.wantP - s.pitch) * f; s.y = (s.y || 0) + (y - (s.y || 0)) * (1 - Math.exp(-dt * 1.5));
     // додатний pitch опускає кінець у напрямку axis, додатний roll — борт у напрямку side
-    s.group.quaternion.copy(qa.setFromAxisAngle(s.side, -s.pitch)).multiply(qb.setFromAxisAngle(s.axis, s.roll)); s.group.position.set(s.o.x, s.y, s.o.z); s.group.updateMatrixWorld(true);
+    s.group.quaternion.copy(qa.setFromAxisAngle(s.side, -s.pitch)).multiply(qb.setFromAxisAngle(s.axis, s.roll)); if (s.head) s.group.quaternion.multiply(s.head); s.group.position.set(s.o.x, s.y, s.o.z); s.group.updateMatrixWorld(true);
     for (const [h, l] of s.holes) moveHole(h, s.group.localToWorld(t1.copy(l)));
     for (const q of s.fires) { if ((q.e -= dt) > 0) continue; q.e = 0.12; const w = s.group.localToWorld(V().copy(q.l)); if (w.y < 0.3) { if (s.state === 'sink') q.e = 0.5; continue; }
       puffs.add(w.clone().add(V((Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2)), V(1.7, 5 + Math.random() * 2, 1), 5, 2.4 * q.k, '#242428', { g: -0.25, grow: 3.4, a: 0.5 }); puffs.add(w, V((Math.random() - 0.5), 2.5 + Math.random() * 1.6, (Math.random() - 0.5)), 0.7, 1.9 * q.k, Math.random() < 0.6 ? '#ff8a24' : '#ffc64d', { g: -1, grow: 0.6, a: 0.85, fade: '#5a2a16' }); }
