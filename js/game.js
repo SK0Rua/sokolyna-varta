@@ -9,6 +9,7 @@ import { Wreck } from './wreck.js';
 import { loadBridge, bindBridge, updateBridge, resetBridge, bridgeInfo, archState, deckAt } from './bridge.js';
 import { Battle, FIELD, DRONES, BELT } from './battle.js';
 import { Flak, LEVELS } from './flak.js';
+import { openShare } from './share.js';
 import { PRICES, money, short, priceTable } from './prices.js';
 
 const $ = (id) => document.getElementById(id), clamp = THREE.MathUtils.clamp, V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -65,11 +66,15 @@ function begin(id, from) {
 function bigScreen() {
   if (!touch) return; const e = document.documentElement, lock = () => screen.orientation?.lock?.('landscape').catch(() => {});
   if (document.fullscreenElement) lock(); else try { (e.requestFullscreen?.({ navigationUI: 'hide' }) || Promise.reject()).then(lock).catch(() => {}); } catch {}
-  if (innerHeight > innerWidth) setTimeout(() => { if (state === 'fly' && innerHeight > innerWidth) note('Поверни телефон горизонтально: так зручніше', 3); }, 3800);
 }
-function go() { state = 'fly'; document.body.classList.remove('menu'); $('view').focus?.(); audio.start(); document.activeElement?.blur(); }
+// Телефон тримають вертикально: перед польотом просимо повернути, гра чекає
+let upright = false;
+const askTurn = () => { $('turn').hidden = !(touch && !upright && state === 'fly' && innerHeight > innerWidth); };
+addEventListener('resize', () => { if (!$('turn').hidden) askTurn(); });
+$('turnSkip').onclick = () => { upright = true; askTurn(); };
+function go() { state = 'fly'; askTurn(); document.body.classList.remove('menu'); $('view').focus?.(); audio.start(); document.activeElement?.blur(); }
 function pause() {
-  if (state !== 'fly') return; state = 'menu'; document.body.classList.add('menu');
+  if (state !== 'fly') return; state = 'menu'; askTurn(); $('bShare').hidden = !(over && won && result); document.body.classList.add('menu');
   $('title').textContent = over ? won ? 'Готово' : 'Бій програно' : 'Пауза'; $('sub').textContent = over ? overText : modeName() + score();
   $('resume').hidden = false; $('lead').hidden = true; drawModes(); keys.clear(); $('panel').scrollTop = 0;
 }
@@ -77,11 +82,12 @@ const freeName = () => plane.spec.boat ? 'Вільне плавання' : 'Ві
 const modeName = () => mode === 'free' ? freeName() : QUESTS[mode].name + (mode === 'cost' ? ': ' + lev()[1].toLowerCase() : '');
 const score = () => mode === 'cost' ? ', витрачено ' + money(spent) : mode === 'sea' ? ', ' + fmt(clock) : '';
 const fmt = (t) => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0').replace('.', ',');
-let overText = '', won = true;
+let overText = '', won = true, result = null;
 const show = (id, v) => id === 'cost' ? money(v) : fmt(v);
 function finish(ok = true) {
   const best = store.get('best', {}), old = best[bestKey()], v = mode === 'cost' ? spent : clock, rec = ok && (old === undefined || v < old); if (rec) { best[bestKey()] = v; store.set('best', best); }
   won = ok; overText = !ok ? `Дрони скінчилися на хвилі ${battle.wave + 1} з ${battle.total()}. Спробуй ще раз.` : (mode === 'cost' ? `Обидві арки впали. Витрачено ${money(spent)}, втрачено апаратів: ${lost}. ` : `Усі хвилі відбито за ${fmt(clock)}. `) + (rec ? (old ? 'Новий рекорд!' : 'Перший результат записано.') : 'Рекорд ' + show(mode, old) + '.');
+  result = !ok ? null : mode === 'cost' ? { title: `Міст за найменшу ціну, рівень «${lev()[1]}»`, value: money(spent), text: `Місію «Міст за найменшу ціну» (рівень «${lev()[1]}») пройдено, витрачено ${money(spent)}.` } : { title: 'Варта: морський бій', value: fmt(clock), text: `Морський бій «Варта» виграно за ${fmt(clock)}.` };
   over = true; if (ok) audio.chime(3); note(overText, 6); const m = mode; setTimeout(() => { if (over && mode === m) pause(); }, mode === 'cost' ? 9000 : 4500);
 }
 // Вибір складності перед завданням із мостом
@@ -377,7 +383,7 @@ const audio = {
       const b = this.nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       const n = c.createBufferSource(); n.buffer = b; n.loop = true; this.wf = c.createBiquadFilter(); this.wf.type = 'bandpass'; this.wf.Q.value = 0.5; this.w = c.createGain(); this.w.gain.value = 0; n.connect(this.wf); this.wf.connect(this.w); this.w.connect(this.out); n.start(); } catch { this.c = null; }
   },
-  update() { if (!this.c) return; const t = this.c.currentTime, on = opt.snd && state === 'fly' && dead <= 0; this.out.gain.setTargetAtTime(on ? 0.55 : 0, t, 0.12); const r = (48 + plane.throttle * 46 + plane.speed * 0.1) * plane.spec.engine; for (const [o, k] of this.o) o.frequency.setTargetAtTime(r * k, t, 0.1); this.f.frequency.setTargetAtTime(260 + plane.throttle * 700, t, 0.1); this.wf.frequency.setTargetAtTime(300 + plane.speed * 5, t, 0.1); this.w.gain.setTargetAtTime(clamp(plane.speed / 260, 0, 1) ** 2 * 0.5 + (plane.spec.jet ? 0.15 + plane.throttle * 0.35 : 0), t, 0.1); this.eng.gain.setTargetAtTime(plane.spec.jet ? 0.05 : 0.16, t, 0.1); },
+  update() { if (!this.c) return; const t = this.c.currentTime, on = opt.snd && state === 'fly' && dead <= 0 && $('turn').hidden; this.out.gain.setTargetAtTime(on ? 0.55 : 0, t, 0.12); const r = (48 + plane.throttle * 46 + plane.speed * 0.1) * plane.spec.engine; for (const [o, k] of this.o) o.frequency.setTargetAtTime(r * k, t, 0.1); this.f.frequency.setTargetAtTime(260 + plane.throttle * 700, t, 0.1); this.wf.frequency.setTargetAtTime(300 + plane.speed * 5, t, 0.1); this.w.gain.setTargetAtTime(clamp(plane.speed / 260, 0, 1) ** 2 * 0.5 + (plane.spec.jet ? 0.15 + plane.throttle * 0.35 : 0), t, 0.1); this.eng.gain.setTargetAtTime(plane.spec.jet ? 0.05 : 0.16, t, 0.1); },
   whistle() { if (!this.c || !opt.snd) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(1500, t + 0.15); o.frequency.exponentialRampToValueAtTime(480, t + 2.6); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.07, t + 0.5); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6); o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + 2.7); },
   launch() { if (!this.c || !opt.snd) return; this.noise(3000, 420, 1.3, 0.45, 'bandpass'); this.noise(500, 120, 0.7, 0.5); },
   tone(f, at, len, v) { const c = this.c, o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.01); g.gain.exponentialRampToValueAtTime(0.001, at + len); o.connect(g); g.connect(c.destination); o.start(at); o.stop(at + len); },
@@ -389,12 +395,20 @@ const audio = {
   boom(water, k = 1) { if (!this.c || !opt.snd) return; const t = this.c.currentTime; if (water) this.noise(2600, 300, 1.6, k * 0.4); this.noise(900, 40, 3.2, k * 1); this.noise(1800, 60, 1.4, k * 0.7); this.noise(4200, 900, 0.5, k * 0.35, 'bandpass'); this.tone(52, t, 0.9, k * 0.7); this.tone(230, t + 0.05, 0.3, k * 0.12); },
 };
 
+// Кадр для картинки результату: після місії з мостом камера дивиться на арки збоку
+function postcard() {
+  const c = cam.clone(); c.aspect = 1200 / 630; c.clearViewOffset();
+  if (mode === 'cost') { c.fov = 50; c.position.copy(ARCH).addScaledVector(ACROSS, 300).add(tmp.set(-ACROSS.z * 20, 50, ACROSS.x * 20)); c.up.set(0, 1, 0); c.lookAt(ARCH.x - ACROSS.z * 105, 40, ARCH.z + ACROSS.x * 105); }
+  c.updateProjectionMatrix(); c.updateMatrixWorld(); cullChunks(c.position, distScale); const seen = plane.group.visible; if (mode === 'cost') plane.group.visible = false;
+  updateWorld(0, c.position, plane.pos); renderer.setPixelRatio(1); renderer.setSize(1200, 630, false); renderer.render(scene, c); const out = document.createElement('canvas'); out.width = 1200; out.height = 630; out.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  plane.group.visible = seen; resize(); cullChunks(cam.position, distScale); updateWorld(0, cam.position, plane.pos); renderer.render(scene, cam); return out;
+}
 // ---------- Меню ----------
 for (const [id, k] of [['sInv', 'inv'], ['sSnd', 'snd'], ['sHigh', 'high']]) { $(id).checked = opt[k]; $(id).onchange = (e) => { opt[k] = e.target.checked; store.set('opt', opt); if (k === 'high') applyQuality(); }; }
 $('bCam').onclick = nextCam; $('bMap').onclick = toggleMap; $('mapClose').onclick = closeMap; $('bTime').onclick = nextTime; $('bPause').onclick = pause;
 $('bHelp').onclick = () => $('dHelp').showModal(); $('bSet').onclick = () => $('dSet').showModal(); $('bPrice').onclick = () => $('dPrice').showModal();
 $('prices').append(priceTable(Object.fromEntries(Object.entries(CRAFT).map(([k, v]) => [k, v.name]))));
-$('bResume').onclick = go; $('bRestart').onclick = () => (mode === 'free' ? openPick(true) : begin(mode));
+$('bShare').onclick = () => openShare(postcard, result); $('bResume').onclick = go; $('bRestart').onclick = () => (mode === 'free' ? openPick(true) : begin(mode));
 document.querySelectorAll('#tools button').forEach((b) => b.addEventListener('click', () => b.blur()));
 bindBridge(plane.puffs, (k) => audio.rumble(k)); pickCraft(plane.type);
  drawTimes(); pickTime(timeId);
@@ -402,7 +416,7 @@ bindBridge(plane.puffs, (k) => audio.rumble(k)); pickCraft(plane.type);
 // ---------- Головний цикл ----------
 let last = performance.now(), acc = 0, cull = 0, fpsT = 0, fpsN = 0, edge = 0;
 function tick(dt) {
-  if (state === 'fly' && $('map').hidden) {
+  if (state === 'fly' && $('map').hidden && $('turn').hidden) {
     if (dead > 0) { dead -= dt; plane.puffs.update(dt); if (dead < 0.35) $('fade').style.opacity = 1; if (dead <= 0) respawn(); }
     else {
       const inp = input(); acc = Math.min(acc + dt, 0.1);
@@ -424,7 +438,7 @@ function frame(now) {
   // Підлаштування якості під пристрій
   if (state === 'fly' && raw < 0.5) { fpsT += raw; fpsN++; if (fpsT > 2.5) { const f = fpsN / fpsT; fpsT = fpsN = 0; if (f < 40) { if (ratio > 0.55) { ratio *= 0.82; resize(); } else if (opt.high) { opt.high = false; $('sHigh').checked = false; applyQuality(); } else distScale = Math.max(0.45, distScale * 0.85); } } }
 }
-window.varta = { bridgeInfo, shipsInfo, missiles, fire, pickCraft, CRAFT, wreck, plane, cam, renderer, scene, begin, tick, pickTime, battle, flak, archState, info: () => ({ mode, clock, state, dead, over, won, spent, lost, overText }), shot() { renderer.render(scene, cam); return renderer.domElement.toDataURL('image/jpeg', 0.85); }, setCam: (i) => { camMode = i; camReady = false; } };
+window.varta = { postcard, bridgeInfo, shipsInfo, missiles, fire, pickCraft, CRAFT, wreck, plane, cam, renderer, scene, begin, tick, pickTime, battle, flak, archState, info: () => ({ mode, clock, state, dead, over, won, spent, lost, overText }), shot() { renderer.render(scene, cam); return renderer.domElement.toDataURL('image/jpeg', 0.85); }, setCam: (i) => { camMode = i; camReady = false; } };
 cam.position.set(-3800, 160, -1500); cam.lookAt(-3105, 50, -2361);
 requestAnimationFrame(frame);
 

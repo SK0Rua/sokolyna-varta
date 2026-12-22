@@ -4,6 +4,16 @@
 <meta charset="utf-8">
 <title>Соколина варта</title>
 <meta name="claude:search" content="Гра благодійного фонду «Соколина Варта» з посиланням на банку monobank. Браузерний 3D-авіасимулятор: літаки, F-16 з ракетами, дрони, крилаті ракети й морські дрони над Керченською протокою. Кораблі тонуть, міст руйнується. Вільний політ з вибором точки старту на мапі, завдання «Міст за найменшу ціну» з приблизною вартістю апаратів, ППО і трьома рівнями складності, морський бій на морських дронах, приводнення, руйнування літака й будівель при зіткненнях, день, захід і ніч. 3D flight game, seaplane simulator, free flight.">
+<meta name="description" content="Браузерна 3D-гра благодійного фонду «Соколина Варта»: польоти, морський бій і місія «Міст за найменшу ціну». Грай і підтримай фонд.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sk0rua.github.io/sokolyna-varta/">
+<meta property="og:title" content="Соколина Варта: гра благодійного фонду">
+<meta property="og:description" content="Літай над Керченською протокою, проходь місії й підтримай фонд.">
+<meta property="og:image" content="https://sk0rua.github.io/sokolyna-varta/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="uk_UA">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="favicon-48.png" type="image/png" sizes="48x48">
@@ -36,6 +46,11 @@
   <div id="pads"><button id="pFire">Вогонь</button><button id="pUp">Газ</button><button id="pDown">Гальмо</button></div>
 </div>
 
+<section id="turn" hidden role="dialog" aria-label="Поверни телефон"><div>
+  <svg viewBox="0 0 200 200" aria-hidden="true"><g class="ph"><rect x="62" y="24" width="76" height="152" rx="13"/><path d="M90 36h20"/><circle cx="100" cy="163" r="4"/></g><path class="ar" d="M164 62a74 74 0 0 1 8 62M182 112l-10 14-14-10"/></svg>
+  <h2>Поверни телефон</h2><p>Горизонтально літати зручніше. Гра почнеться, щойно повернеш</p><button id="turnSkip">Грати вертикально</button>
+</div></section>
+
 <section id="map" hidden><div id="mapBox">
   <p id="mapHint"></p>
   <button id="mapClose">Закрити</button>
@@ -51,7 +66,7 @@
   </header>
   <section id="play">
     <p id="lead">Лети над Керченською протокою</p>
-    <div id="resume" hidden><h2 id="title">Пауза</h2><p id="sub"></p><button id="bResume">Продовжити політ</button><button id="bRestart">Почати спочатку</button></div>
+    <div id="resume" hidden><h2 id="title">Пауза</h2><p id="sub"></p><button id="bShare" hidden>Поділитися</button><button id="bResume">Продовжити політ</button><button id="bRestart">Почати спочатку</button></div>
     <div id="modes"></div>
     <div id="load"><div class="bar"><i id="loadBar"></i></div><span id="loadText">Завантажую протоку…</span></div>
   </section>
@@ -86,6 +101,13 @@
   <p>Арки прикривають платформи ППО. Знищ їх або проскоч: нижче 25 м над водою вони помічають тебе вдвічі пізніше.</p>
   <div id="levels"></div>
   <form method="dialog"><button id="levelClose">Назад</button></form></dialog>
+<dialog id="dShare" aria-labelledby="hShare"><h2 id="hShare">Поділися результатом</h2>
+  <canvas id="shareCard" width="1200" height="630" role="img"></canvas>
+  <button id="sSys" type="button">Поширити з картинкою</button>
+  <div id="nets"><a id="sTg" target="_blank" rel="noopener noreferrer">Telegram</a><a id="sFb" target="_blank" rel="noopener noreferrer">Facebook</a><a id="sWa" target="_blank" rel="noopener noreferrer">WhatsApp</a><a id="sX" target="_blank" rel="noopener noreferrer">X</a><button id="sCopy" type="button">Копіювати текст</button><a id="sSave" download="sokolyna-varta.jpg">Зберегти картинку</a></div>
+  <p id="shareInfo" role="status"></p>
+  <textarea id="shareText" readonly rows="4" aria-label="Текст допису"></textarea>
+  <form method="dialog"><button id="shareClose">Закрити</button></form></dialog>
 <dialog id="dSet" aria-labelledby="hSet"><h2 id="hSet">Налаштування</h2>
   <label><input type="checkbox" id="sInv"> Інвертувати W і S</label>
   <label><input type="checkbox" id="sSnd"> Звук</label>
