@@ -34,10 +34,10 @@ const ARCH = V3(-3105, 0, -2361), ACROSS = V3(0.829, 0, -0.559);
 // Кільця: [x, z, висота над поверхнею, радіус]
 const RACES = {
   bridge: { name: 'Під аркою', text: 'Уздовж мосту, під прогоном і до порту', start: [5400, 10300, 260], rings: [[4950, 8300, 130], [4250, 5500, 100], [3000, 4250, 85], [1450, 3050, 75], [-250, 1750, 75], [-1650, 200, 80], [-2900, -700, 65], [-3785, -1903, 36, 26], [-3105, -2361, 17, 16, 1], [-2360, -2863, 45, 32], [-2700, -4400, 90], [-4300, -5700, 100], [-5300, -7400, 90]] },
-  city: { name: 'Вежі міста', text: 'Фортеця, дахи, порт і дальній форт', start: [-3700, -1500, 260], rings: [[-5550, -3290, 75], [-6170, -2740, 70], [-7600, -3700, 90], [-8700, -5300, 80], [-7700, -6900, 75], [-6500, -7900, 75], [-4700, -8450, 85], [-2200, -9200, 90], [1200, -8900, 90], [4300, -8000, 70], [6000, -9900, 90], [6900, -11700, 80]] },
+  city: { name: 'Вежі міста', text: 'Фортеця, дахи, порт і дальній форт', start: [-3700, -1500, 260], rings: [[-5550, -3290, 75], [-6170, -2740, 70], [-7600, -3700, 90], [-8700, -5300, 80], [-7700, -6900, 75], [-6500, -7900, 75], [-4700, -8450, 85], [-2200, -9200, 90], [1200, -8900, 90], [4300, -8000, 70]] },
 };
-const SHIPS = [[3440, -5803, 'патрульний катер'], [7309, -6020, 'моторний човен'], [6024, 16770, 'контейнеровоз біля порту'], [8597, -15478, 'суховантаж на півночі'], [-860, 3441, 'буксир біля Тузли'], [-2741, -2563, 'контейнеровоз біля арки'], [-2363, 15910, 'суховантаж на півдні'], [-4412, -1628, 'судно біля барж'], [-4730, 10320, 'суховантаж на рейді']];
-const PLACES = [['Керч', -8600, -6900], ['Острів Тузла', 900, 3300], ['Арка мосту', 1700, -3300], ['Керченська фортеця', -11500, -1700], ['Фортеця Єні-Кале', 4300, -8000], ['Коса Чушка', 12500, -9500], ['Тамань', 15500, 9500], ['Порт Тамань', 9300, 16000], ['Озеро Тобечицьке', -15500, 11900], ['Озеро Чокрацьке', -17500, -17000], ['Азовське море', 5000, -20500], ['Чорне море', -1500, 21500]];
+const SHIPS = [[3440, -5803, 'патрульний катер'], [7309, -6020, 'моторний човен'], [-860, 3441, 'буксир біля Тузли'], [-2741, -2563, 'контейнеровоз біля арки'], [-4412, -1628, 'судно біля барж'], [-4730, 10320, 'суховантаж на рейді']];
+const PLACES = [['Керч', -8600, -6900], ['Острів Тузла', 900, 3300], ['Арка мосту', 1700, -3300], ['Керченська фортеця', -11500, -1700], ['Фортеця Єні-Кале', 4300, -8000]];
 
 let mode = 'free', rings = [], idx = 0, clock = 0, found = [], state = 'menu', started = false, ready = false, over = false;
 const ringGroup = new THREE.Group(); scene.add(ringGroup);
@@ -68,7 +68,7 @@ function begin(id, from) {
   else launch(from || pick);
   safe = null; camReady = false; look.x = look.y = 0;
   go();
-  note(plane.spec.bombs && id === 'free' ? touch ? 'Кнопка «Бомба» скидає бомбу, приціл показує, куди вона впаде' : 'Клавіша F скидає бомбу, приціл показує, куди вона впаде' : plane.spec.boat ? touch ? 'Кнопка «Газ» розганяє, джойстик повертає' : 'Shift додає газу, A і D повертають' : plane.spec.missiles && id === 'free' ? touch ? 'Кнопка «Вогонь» пускає ракету' : 'Клавіша F пускає ракету' : id === 'free' ? plane.onWater ? 'Дай повний газ і тягни S, щоб злетіти' : 'Небо твоє. Лети куди хочеш' : id === 'watch' ? 'Знайди всі дев’ять суден: підлети до кожного ближче 350 м' : 'Лети крізь жовті кільця', 3.5);
+  note(plane.spec.bombs && id === 'free' ? touch ? 'Кнопка «Бомба» скидає бомбу, приціл показує, куди вона впаде' : 'Клавіша F скидає бомбу, приціл показує, куди вона впаде' : plane.spec.boat ? touch ? 'Кнопка «Газ» розганяє, джойстик повертає' : 'Shift додає газу, A і D повертають' : plane.spec.missiles && id === 'free' ? touch ? 'Кнопка «Вогонь» пускає ракету' : 'Клавіша F пускає ракету' : id === 'free' ? plane.onWater ? 'Дай повний газ і тягни S, щоб злетіти' : 'Небо твоє. Лети куди хочеш' : id === 'watch' ? 'Знайди всі шість суден: підлети до кожного ближче 350 м' : 'Лети крізь жовті кільця', 3.5);
 }
 // На телефоні: весь екран і горизонтальне положення, якщо браузер дозволяє
 function bigScreen() {
@@ -93,7 +93,7 @@ function finish() {
 }
 function drawModes() {
   const best = store.get('best', {});
-  const list = [['free', freeName(), 'Обери на мапі, звідки стартувати'], ['bridge', RACES.bridge.name, RACES.bridge.text], ['city', RACES.city.name, RACES.city.text], ['watch', 'Варта', 'Знайди дев’ять суден на час']];
+  const list = [['free', freeName(), 'Обери на мапі, звідки стартувати'], ['bridge', RACES.bridge.name, RACES.bridge.text], ['city', RACES.city.name, RACES.city.text], ['watch', 'Варта', 'Знайди шість суден на час']];
   $('bResume').textContent = plane.spec.boat ? 'Пливти далі' : over ? 'Літати далі' : 'Продовжити політ'; if (started && !over) $('sub').textContent = modeName() + (mode === 'free' ? '' : ', ' + fmt(clock));
   $('lead').textContent = plane.spec.boat ? 'Пливи Керченською протокою' : 'Лети над Керченською протокою';
   $('modes').replaceChildren(...list.map(([id, n, t]) => {
@@ -188,7 +188,7 @@ function respawn() {
   if (rings.length && !over) { const r = rings[Math.min(idx, rings.length - 1)]; const d = rings[idx - 1] ? rings[idx - 1].p : r.p.clone().addScaledVector(r.d, -900); p = d.clone(); h = Math.atan2(r.p.x - p.x, -(r.p.z - p.z)); }
   p.y = Math.max(p.y, Math.max(0, heightAt(p.x, p.z)) + (rings.length ? 130 : 180)); plane.reset(p, h, 110); camReady = false;
 }
-const L = { x0: -21800, x1: 30000, z0: -21800, z1: 23800 };
+const L = { x0: -11700, x1: 7900, z0: -10200, z1: 11800 };
 
 // ---------- Керування ----------
 const keys = new Set(), stick = { x: 0, y: 0 }, pad = { up: 0, down: 0 }, look = { x: 0, y: 0, t: 0 };
@@ -275,7 +275,7 @@ function menuScene(dt) {      // Фон меню: літак кружляє бі
 let nt = 0; function note(t, s) { $('note').textContent = t; $('note').classList.add('on'); nt = s; }
 const set = (id, v) => { const e = $(id); if (e.textContent !== v) e.textContent = v; };
 const DIR = ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'];
-const mapImg = new Image(); mapImg.src = 'map.webp'; const MW = 1680, MH = 1500, mx = (x) => (x + 24000) / 56000 * MW, mz = (z) => (z + 24000) / 50000 * MH;
+const mapImg = new Image(); mapImg.src = 'map.webp'; const MK = 0.066, MX = -12600, MZ = -11100, MW = 1412, MH = 1571, mx = (x) => (x - MX) * MK, mz = (z) => (z - MZ) * MK;
 function hud(dt) {
   if (nt > 0 && (nt -= dt) <= 0) $('note').classList.remove('on');
   const P = plane.pos, h = (plane.heading() * 180 / Math.PI + 360) % 360;
@@ -302,14 +302,14 @@ function marks(c, r) {
 const arrow = (c, r) => { c.beginPath(); c.moveTo(0, -r); c.lineTo(r * 0.7, r * 0.8); c.lineTo(0, r * 0.4); c.lineTo(-r * 0.7, r * 0.8); c.closePath(); c.fillStyle = '#d8351f'; c.fill(); c.lineWidth = r * 0.16; c.strokeStyle = '#fff'; c.stroke(); };
 function mini() {
   const c = mc; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#2f7f92'; c.fillRect(0, 0, 360, 360);
-  c.translate(180, 180); c.rotate(-plane.heading()); c.scale(1.9, 1.9); c.translate(-mx(plane.pos.x), -mz(plane.pos.z)); if (mapImg.complete) c.drawImage(mapImg, 0, 0, MW, MH); marks(c, 7);
+  c.translate(180, 180); c.rotate(-plane.heading()); c.scale(0.86, 0.86); c.translate(-mx(plane.pos.x), -mz(plane.pos.z)); if (mapImg.complete) c.drawImage(mapImg, 0, 0, MW, MH); marks(c, 7);
   c.setTransform(1, 0, 0, 1, 180, 180); arrow(c, 24);
 }
 // ---------- Мапа і вибір старту ----------
 const HEIGHTS = [['water', 'З води'], ['100', '100 м'], ['300', '300 м'], ['1000', '1000 м']];
-const SPOTS = [['Біля арки', -2560, -2730, -0.98], ['Керч', -9200, -4300, 0.55], ['Тузла', 200, 1300, 2.3], ['Порт', 7200, 14200, 2.2], ['Чушка', 11500, -9800, 0.7]];
+const SPOTS = [['Біля арки', -2560, -2730, -0.98], ['Керч', -9200, -4300, 0.55], ['Тузла', 200, 1300, 2.3], ['Єні-Кале', 6500, -6000, -0.83], ['Правий берег', 6300, 10600, -0.51]];
 const pick = Object.assign({ x: -1300, z: 900, h: -0.72, alt: '300' }, store.get('start', {})); let picking = false, fresh = false, pdrag = null;
-if (![pick.x, pick.z, pick.h].every(Number.isFinite)) Object.assign(pick, { x: -1300, z: 900, h: -0.72 });
+if (![pick.x, pick.z, pick.h].every(Number.isFinite) || pick.x < -11200 || pick.x > 7400 || pick.z < -9700 || pick.z > 11300) Object.assign(pick, { x: -1300, z: 900, h: -0.72 });
 const overWater = () => (plane.spec.water || plane.spec.boat) && heightAt(pick.x, pick.z) < -1.2;
 function launch(p) {
   const y = heightAt(p.x, p.z);
@@ -341,14 +341,14 @@ $('spots').replaceChildren(...SPOTS.map(([t, x, z, h]) => { const b = document.c
 function drawBig() {
   const c = $('big').getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(mapImg, 0, 0, MW, MH); if (!picking) marks(c, 14);
   const k = clamp(MW / Math.max(300, $('big').clientWidth), 1, 3.6); c.font = `600 ${15 * k}px "Fira Sans Condensed","Arial Narrow",sans-serif`; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 4 * k;
-  for (const [t, x, z] of PLACES) { c.strokeStyle = '#10232b'; c.fillStyle = '#fff'; c.strokeText(t, mx(x), mz(z)); c.fillText(t, mx(x), mz(z)); }
+  for (const [t, x, z] of PLACES) { const w = c.measureText(t).width / 2 + 6 * k, px = clamp(mx(x), w, MW - w); c.strokeStyle = '#10232b'; c.fillStyle = '#fff'; c.strokeText(t, px, mz(z)); c.fillText(t, px, mz(z)); }
   const x = picking ? pick.x : plane.pos.x, z = picking ? pick.z : plane.pos.z, h = picking ? pick.h : plane.heading();
   c.translate(mx(x), mz(z)); c.rotate(h);
   if (picking) { c.strokeStyle = '#ffc928'; c.setLineDash([9 * k, 6 * k]); c.beginPath(); c.moveTo(0, -24 * k); c.lineTo(0, -78 * k); c.lineWidth = 3.4 * k; c.stroke(); c.setLineDash([]); c.beginPath(); c.arc(0, 0, 22 * k, 0, 7); c.lineWidth = 3 * k; c.stroke(); }
   arrow(c, 13 * k);
 }
 mapImg.addEventListener('load', () => { if (!$('map').hidden) drawBig(); });
-{ const big = $('big'), world = (e) => { const b = big.getBoundingClientRect(); return [clamp((e.clientX - b.left) / b.width * 56000 - 24000, L.x0 + 500, L.x1 - 500), clamp((e.clientY - b.top) / b.height * 50000 - 24000, L.z0 + 500, L.z1 - 500)]; };
+{ const big = $('big'), world = (e) => { const b = big.getBoundingClientRect(); return [clamp((e.clientX - b.left) / b.width * MW / MK + MX, L.x0 + 500, L.x1 - 500), clamp((e.clientY - b.top) / b.height * MH / MK + MZ, L.z0 + 500, L.z1 - 500)]; };
   big.addEventListener('pointerdown', (e) => { if (!picking) return; big.setPointerCapture(e.pointerId); [pick.x, pick.z] = world(e); pdrag = [e.clientX, e.clientY]; drawPick(); });
   big.addEventListener('pointermove', (e) => { if (!pdrag) return; const x = e.clientX - pdrag[0], y = e.clientY - pdrag[1]; if (Math.hypot(x, y) > 14) { pick.h = Math.atan2(x, -y); drawBig(); } });
   for (const ev of ['pointerup', 'pointercancel']) big.addEventListener(ev, () => (pdrag = null)); }
@@ -393,7 +393,7 @@ function tick(dt) {
       const inp = input(); acc = Math.min(acc + dt, 0.1);
       while (acc >= 1 / 120 && dead <= 0) { acc -= 1 / 120; prev.copy(plane.pos); const why = plane.step(1 / 120, inp); if (why) crash(why); else rules(1 / 120, prev); if (plane.events.length) damage(); }
       const P = plane.pos; safeT += dt; if (dead <= 0 && plane.spec.boat) { if (safeT > 3) { safeT = 0; safe = { p: P.clone(), h: plane.heading(), old: safe && { p: safe.p, h: safe.h } }; } } else if (safeT > 3 && P.y > Math.max(0, plane.ground) + 60) { safeT = 0; safe = { p: P.clone(), h: plane.heading() }; }
-      if (P.x < L.x0 || P.x > L.x1 || P.z < L.z0 || P.z > L.z1) { const want = Math.atan2(4000 - P.x, P.z - 1000), d = Math.atan2(Math.sin(want - plane.heading()), Math.cos(want - plane.heading())); plane.q.premultiply(tq.setFromAxisAngle(tmp.set(0, 1, 0), -clamp(d, -1, 1) * dt * 0.9)); if ((edge -= dt) <= 0) { edge = 4; note('Край карти. Повертаємо назад', 2.5); } }
+      if (P.x < L.x0 || P.x > L.x1 || P.z < L.z0 || P.z > L.z1) { const want = Math.atan2(-1900 - P.x, P.z - 800), d = Math.atan2(Math.sin(want - plane.heading()), Math.cos(want - plane.heading())); plane.q.premultiply(tq.setFromAxisAngle(tmp.set(0, 1, 0), -clamp(d, -1, 1) * dt * 0.9)); if ((edge -= dt) <= 0) { edge = 4; note('Край карти. Повертаємо назад', 2.5); } }
     }
     missiles.update(dt, missileHit); wreck.update(dt); updateBridge(dt); updateShips(dt); plane.puffs.m.material.uniforms.lit.value = 1 - U.night.value * 0.72; plane.puffs.m.material.uniforms.px.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
     camera(dt); hud(dt);
@@ -417,9 +417,9 @@ requestAnimationFrame(frame);
   const bar = $('loadBar'), text = $('loadText'), prog = (p) => { bar.style.transform = `scaleX(${p})`; text.textContent = `Завантажую протоку: ${Math.round(p * 100)}%`; };
   try {
     const br = loadBridge('bridge.json');
-    await loadPart('core.json', 7430398, prog);
+    await loadPart('core.json', 6029109, prog);
     window.varta.bridge = await br; ready = true; pickTime(timeId); drawModes(); text.textContent = 'Можна летіти. Місто й дерева з’являться за мить';
-    await loadPart('detail.json', 14828380, (p) => { bar.style.transform = `scaleX(${p})`; });
+    await loadPart('detail.json', 9399086, (p) => { bar.style.transform = `scaleX(${p})`; });
     window.varta.ships = buildShips(plane.puffs); pickTime(timeId); $('load').hidden = true; window.varta.loaded = true;
   } catch (e) { console.error(e); text.textContent = 'Не вдалося завантажити карту. Перевірте з’єднання й оновіть сторінку.'; }
 })();

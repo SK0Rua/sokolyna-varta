@@ -1,14 +1,14 @@
 // Бомби падають вільно зі швидкістю літака. Ракети літака: летять за прицілом, легко доводяться на судно поблизу лінії вогню.
 import * as THREE from 'three';
-import { hitSolid, heightAt } from './world.js';
-import { archRay, floorAt } from './bridge.js';
+import { hitSolid, heightAt, inCut } from './world.js';
+import { archRay, floorAt, deckAt } from './bridge.js';
 import { buildBomb } from './models.js';
 import { ships } from './ships.js';
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, -1);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z = V(0, 0, -1), A = V(), B = V(), C = V();
 export class Missiles {
   constructor(scene, puffs) {
-    this.bomb = buildBomb(); this.side = 1;
+    this.bomb = buildBomb(); this.side = 1; this.floor = 0; this.seen = 0;
     this.scene = scene; this.puffs = puffs; this.list = []; this.next = 1;
     const w = new THREE.MeshPhongMaterial({ color: '#eceeec', shininess: 80 }), d = new THREE.MeshPhongMaterial({ color: '#33383c' });
     this.proto = new THREE.Group(); const add = (g, m, z) => { const o = new THREE.Mesh(g, m); o.position.z = z; this.proto.add(o); return o; };
@@ -30,9 +30,12 @@ export class Missiles {
   }
   // Куди впаде бомба, якщо скинути її зараз
   aim(pl, out) {
-    out.copy(pl.pos).addScaledVector(pl.up, -1.2); const v = pl.vel.clone().addScaledVector(pl.up, -1.5), h = 0.06;
-    for (let t = 0; t < 26; t += h) { v.y -= 9.8 * h; out.addScaledVector(v, h); const f = Math.max(0, floorAt(out)); if (out.y <= f) { out.y = f; return true; } }
-    return false;
+    // Точка падіння рахується формулою; висоту землі під нею перевіряємо лише кілька разів на секунду, бо промінь по рельєфу дорогий
+    const p = A.copy(pl.pos).addScaledVector(pl.up, -1.2), v = B.copy(pl.vel).addScaledVector(pl.up, -1.5), at = (y) => { const d = v.y * v.y + 19.6 * (p.y - y); if (d < 0) return false; const t = (v.y + Math.sqrt(d)) / 9.8; out.set(p.x + v.x * t, y, p.z + v.z * t); return t > 0 && t < 26; };
+    for (let y = Math.min(44, p.y - 1); y > 3; y -= 4) { if (!at(y)) continue; const k = deckAt(out.x, out.z); if (k && k.y >= y && k.y < y + 6 && !inCut(C.set(out.x, k.y - 0.5, out.z))) return at(k.y); }   // полотно мосту: дешева перевірка без променів
+    if (!at(this.floor)) { this.floor = 0; if (!at(0)) return false; }
+    const now = performance.now(); if (now - this.seen > 120) { this.seen = now; out.y += 3; const f = Math.max(0, floorAt(out)); out.y -= 3; if (Math.abs(f - this.floor) > 0.3) { this.floor = f; if (!at(f)) return false; } }
+    return true;
   }
   clear() { this.list.forEach((m) => this.scene.remove(m.g)); this.list.length = 0; }
   update(dt, onHit) {
