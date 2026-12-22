@@ -29,7 +29,7 @@ function applyQuality() { renderer.shadowMap.enabled = opt.high; sun.castShadow 
 renderer.shadowMap.enabled = opt.high; sun.castShadow = opt.high;
 
 loadWaves('waves.webp');
-const plane = new Plane(scene), wreck = new Wreck(scene, plane.puffs), missiles = new Missiles(scene, plane.puffs), battle = new Battle(plane.puffs), flak = new Flak(battle);
+const plane = new Plane(scene), wreck = new Wreck(scene, plane.puffs), missiles = new Missiles(scene, plane.puffs), battle = new Battle(plane.puffs), flak = new Flak(battle, plane.puffs, missiles.proto);
 { const c = store.get('craft', 'falcon'); plane.setType(CRAFT[c] ? c : 'falcon'); }
 let timeId = store.get('time', 'day'); if (!TIMES[timeId]) timeId = 'day';
 
@@ -45,7 +45,7 @@ const lev = () => LEVELS.find((l) => l[0] === level), bestKey = () => mode === '
 function place() {
   const S = plane.spec;
   if (mode === 'sea') { const a = Math.random() * 6.28; plane.reset(V3(FIELD.x + Math.sin(a) * 300, 0, FIELD.z + Math.cos(a) * 300), a + 2.6, 14); }
-  else { const d = S.boat ? 960 : clamp((S.min + S.top) * 9, 960, 2600), p = ARCH.clone().addScaledVector(ACROSS, d); plane.reset(p.setY(S.boat ? 0 : 60 + d * 0.06), Math.atan2(ARCH.x - p.x, -(ARCH.z - p.z)), S.boat ? 14 : Math.min(110, S.min + S.top * 0.6)); }
+  else { const d = S.boat ? 960 : clamp((S.min + S.top) * 9, 960, 2600), p = ARCH.clone().addScaledVector(ACROSS, d); plane.reset(p.setY(S.boat ? 0 : lev()[4] ? 20 : 60 + d * 0.06), Math.atan2(ARCH.x - p.x, -(ARCH.z - p.z)), S.boat ? 14 : Math.min(110, S.min + S.top * 0.6)); }
   safe = null; camReady = false;
 }
 function pay(n) { if (mode !== 'cost' || over) return ''; spent += n; return ' · ' + money(n); }
@@ -58,7 +58,7 @@ function begin(id, from) {
   safe = null; camReady = false; look.x = look.y = 0;
   go();
   const S = plane.spec;
-  if (id === 'cost') note(`Платформ ППО: ${lev()[2]}. Знищ їх або проскоч низько над водою`, 4.5);
+  if (id === 'cost') note(lev()[4] ? 'Стережися ракет: лети низько над водою й ухиляйся або вибий комплекси' : `Платформ ППО: ${lev()[2]}. Знищ їх або проскоч низько над водою`, 4.5);
   else if (id === 'sea') note(touch ? 'Тримай «Вогонь»: кулемет сам наводиться вперед' : 'Тримай F: кулемет сам наводиться вперед', 4);
   else note(S.bombs ? touch ? 'Кнопка «Бомба» скидає бомбу, приціл показує, куди вона впаде' : 'Клавіша F скидає бомбу, приціл показує, куди вона впаде' : S.boat ? touch ? 'Кнопка «Газ» розганяє, джойстик повертає' : 'Shift додає газу, A і D повертають' : S.missiles ? touch ? 'Кнопка «Вогонь» пускає ракету' : 'Клавіша F пускає ракету' : plane.onWater ? 'Дай повний газ і тягни S, щоб злетіти' : 'Небо твоє. Лети куди хочеш', 3.5);
 }
@@ -93,8 +93,8 @@ function finish(ok = true) {
 // Вибір складності перед завданням із мостом
 function openLevels() {
   const best = store.get('best', {});
-  $('levels').replaceChildren(...LEVELS.map(([id, n, k]) => {
-    const b = document.createElement('button'), h = document.createElement('b'), s = document.createElement('span'); b.type = 'button'; b.id = 'l-' + id; h.textContent = n; s.textContent = `${k} ${k < 5 ? 'платформи' : 'платформ'} ППО`; b.append(h, s); b.setAttribute('aria-pressed', id === level);
+  $('levels').replaceChildren(...LEVELS.map(([id, n, k, , m]) => {
+    const b = document.createElement('button'), h = document.createElement('b'), s = document.createElement('span'); b.type = 'button'; b.id = 'l-' + id; h.textContent = n; s.textContent = `${k} ${k < 5 ? 'платформи' : 'платформ'} ППО` + (m ? ` і ${m} ракетні комплекси` : ''); b.append(h, s); b.setAttribute('aria-pressed', id === level);
     if (best['cost-' + id] !== undefined) { const e = document.createElement('em'); e.textContent = 'Рекорд ' + money(best['cost-' + id]); b.append(e); }
     b.onclick = () => { level = id; store.set('level', id); $('dLevel').close(); begin('cost'); }; return b;
   })); $('dLevel').showModal(); $('l-' + level).focus();
@@ -163,11 +163,15 @@ const sea = {
   win() { if (!over) finish(); },
 };
 
+let beep = 0;                              // сигнал про ракету частішає, коли вона наближається
+const warn = (dt) => { if (flak.near1 > 1500 || dead > 0) return; if ((beep -= dt) <= 0) { beep = clamp(flak.near1 / 1400, 0.09, 0.7); audio.beep(); } };
 const guns = {
   seen() { note('ППО веде вогонь! Маневруй або притиснись до води', 2.4); },
-  kill(s) { const k = flak.alive().length; wreck.explode(s.o.clone().setY(3), V3(), 0.9); if (!over) note(k ? 'ППО знищено, лишилося ' + k : 'Усю ППО вибито. Тепер арки!', 2.6); audio.chime(1); },
+  kill(s) { const k = flak.alive().length; wreck.explode(s.o.clone().setY(3), V3(), 0.9); if (!over) note(k ? (s.sam ? 'Ракетний комплекс знищено, лишилося ' : 'ППО знищено, лишилося ') + k : 'Усю ППО вибито. Тепер арки!', 2.6); audio.chime(1); },
   shoot(d) { audio.gun(clamp(0.15 - d / 5000, 0.03, 0.15)); },
-  hurt(n) { flak.hull -= n; shake = Math.max(shake, 0.5); audio.crack(); if (flak.hull > 0 || dead > 0) return; const w = plane.spec.boat || plane.pos.y < 3; plane.hit = { point: plane.pos.clone(), normal: V3(0, 1, 0), name: 'air', water: w }; if (w) plane.hit.point.y = 0.3; crash(plane.spec.boat ? 'ППО потопила дрон' : 'Збито ППО'); },
+  launch(d) { note('Пуск ракети! Різкий віраж, коли вона близько', 2); audio.launch(); beep = 0; },
+  burst(p, hit) { wreck.explode(p, V3(), hit ? 0.7 : 0.45); audio.boom(p.y < 1, clamp(1.1 - p.distanceTo(plane.pos) / 1200, 0.1, 0.8)); },
+  hurt(n, p, rocket) { flak.hull -= n; shake = Math.max(shake, 0.5); audio.crack(); if (flak.hull > 0 || dead > 0) return; const w = plane.spec.boat || plane.pos.y < 3; plane.hit = { point: plane.pos.clone(), normal: V3(0, 1, 0), name: 'air', water: w }; if (w) plane.hit.point.y = 0.3; crash(plane.spec.boat ? 'ППО потопила дрон' : rocket ? 'Збито ракетою' : 'Збито ППО'); },
 };
 
 // ---------- Аварія та повернення ----------
@@ -314,7 +318,8 @@ function hud(dt) {
 const mc = $('mini').getContext('2d');
 const dot = (c, x, z, r, f) => { c.beginPath(); c.arc(mx(x), mz(z), r, 0, 7); c.fillStyle = f; c.fill(); c.lineWidth = r * 0.35; c.strokeStyle = '#10232b'; c.stroke(); };
 function marks(c, r) {
-  if (mode === 'cost') for (const s of flak.alive()) { c.beginPath(); c.arc(mx(s.o.x), mz(s.o.z), flak.reach(plane) * MK, 0, 7); c.fillStyle = '#ff4a3426'; c.fill(); c.lineWidth = r * 0.18; c.strokeStyle = '#ff4a34'; c.stroke(); dot(c, s.o.x, s.o.z, r * 0.7, '#ff4a34'); }
+  if (mode === 'cost') for (const s of flak.alive()) { c.beginPath(); c.arc(mx(s.o.x), mz(s.o.z), flak.reach(plane, s) * MK, 0, 7); c.fillStyle = s.sam ? '#ff4a3412' : '#ff4a3426'; c.fill(); c.lineWidth = r * 0.18; c.strokeStyle = '#ff4a34'; c.stroke(); dot(c, s.o.x, s.o.z, s.sam ? r : r * 0.7, s.sam ? '#ff9d2e' : '#ff4a34'); }
+  if (mode === 'cost') for (const q of flak.rockets) dot(c, q.g.position.x, q.g.position.z, r * 0.6, '#ffffff');
   if (mode === 'cost') for (const a of arches) dot(c, a.at.x, a.at.z, r, a.done < 1 ? '#ffc928' : '#8fa3a8');
   if (mode === 'sea') for (const s of battle.foes) if (s.state === 'ok') dot(c, s.o.x, s.o.z, s.id === 'corvette' ? r * 1.3 : r, '#ff4a34');
 }
@@ -391,6 +396,7 @@ const audio = {
   rumble(k) { if (!this.c || !opt.snd) return; setTimeout(() => { this.noise(420, 45, k === 'full' ? 6 : 3.5, 0.8); this.noise(1500, 200, 2.2, 0.3, 'bandpass'); if (k === 'full' || k === 'arch') [310, 233, 415, 180].forEach((f, i) => this.tone(f, this.c.currentTime + 0.2 + i * 0.35, 1.1, 0.12)); }, 350); },
   noise(f0, f1, len, v, type = 'lowpass') { const c = this.c, t = c.currentTime, n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); n.buffer = this.nb; f.type = type; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + len); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); n.connect(f); f.connect(g); g.connect(c.destination); n.start(t, Math.random()); n.stop(t + len); },
   gun(v) { if (!this.c || !opt.snd) return; const t = this.c.currentTime; if (t < (this.gt || 0)) return; this.gt = t + 0.07; this.noise(1900, 240, 0.12, v * 1.6); },
+  beep() { if (this.c && opt.snd) this.tone(1250, this.c.currentTime, 0.07, 0.12); },
   crack() { if (!this.c || !opt.snd) return; this.noise(3200, 500, 0.4, 0.5, 'bandpass'); this.tone(150, this.c.currentTime, 0.25, 0.4); },
   boom(water, k = 1) { if (!this.c || !opt.snd) return; const t = this.c.currentTime; if (water) this.noise(2600, 300, 1.6, k * 0.4); this.noise(900, 40, 3.2, k * 1); this.noise(1800, 60, 1.4, k * 0.7); this.noise(4200, 900, 0.5, k * 0.35, 'bandpass'); this.tone(52, t, 0.9, k * 0.7); this.tone(230, t + 0.05, 0.3, k * 0.12); },
 };
@@ -424,7 +430,7 @@ function tick(dt) {
       const P = plane.pos; safeT += dt; if (dead <= 0 && plane.spec.boat) { if (safeT > 3) { safeT = 0; safe = { p: P.clone(), h: plane.heading(), old: safe && { p: safe.p, h: safe.h } }; } } else if (safeT > 3 && P.y > Math.max(0, plane.ground) + 60) { safeT = 0; safe = { p: P.clone(), h: plane.heading() }; }
       if (P.x < L.x0 || P.x > L.x1 || P.z < L.z0 || P.z > L.z1) { const want = Math.atan2(-1900 - P.x, P.z - 800), d = Math.atan2(Math.sin(want - plane.heading()), Math.cos(want - plane.heading())); plane.q.premultiply(tq.setFromAxisAngle(tmp.set(0, 1, 0), -clamp(d, -1, 1) * dt * 0.9)); if ((edge -= dt) <= 0) { edge = 4; note('Край карти. Повертаємо назад', 2.5); } }
     }
-    rules(dt); battle.update(dt, plane, keys.has('KeyF') || pad.fire || pad.gp, dead <= 0 && !over, sea); flak.update(dt, plane, dead <= 0 && !over, guns); missiles.update(dt, missileHit); wreck.update(dt); updateBridge(dt); updateShips(dt); plane.puffs.m.material.uniforms.lit.value = 1 - U.night.value * 0.72; plane.puffs.m.material.uniforms.px.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
+    rules(dt); battle.update(dt, plane, keys.has('KeyF') || pad.fire || pad.gp, dead <= 0 && !over, sea); flak.update(dt, plane, dead <= 0 && !over, guns); warn(dt); missiles.update(dt, missileHit); wreck.update(dt); updateBridge(dt); updateShips(dt); plane.puffs.m.material.uniforms.lit.value = 1 - U.night.value * 0.72; plane.puffs.m.material.uniforms.px.value = renderer.domElement.height / (2 * Math.tan(cam.fov * Math.PI / 360));
     camera(dt); hud(dt);
   } else if (!started) { if (ready) menuScene(dt); }
   updateWorld(state === 'fly' || !started ? dt : 0, cam.position, plane.pos);
